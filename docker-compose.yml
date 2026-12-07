@@ -73,6 +73,31 @@ services:
     depends_on:
       - config-service
 
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    command: start-dev --import-realm
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./keycloak/realm-ebank.json:/opt/keycloak/data/import/realm-ebank.json
+
+  # gateway securisee : JWT Keycloak obligatoire
+  gateway-secure:
+    build: ./gateway-service
+    environment:
+      <<: *common
+      SPRING_PROFILES_ACTIVE: secure
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/ebank/protocol/openid-connect/certs
+    restart: on-failure
+    ports:
+      - "9998:9999"
+    depends_on:
+      - config-service
+      - keycloak
+
   frontend:
     build: ./frontend
     ports:

@@ -160,10 +160,15 @@ Angular 21 avec Bootstrap 5. Trois pages : bénéficiaires, virements, assistant
 
 ## 9. Sécurité proposée
 
-- **Authentification** : Keycloak (OAuth2 / OpenID Connect), flux Authorization Code + PKCE pour le web et le mobile, JWT de courte durée.
-- **Contrôle des accès** : la gateway est un resource server qui vérifie les JWT ; chaque service vérifie aussi le token et applique des rôles (`CLIENT`, `AGENT`, `ADMIN`) ; les données sont filtrées par propriétaire.
-- **Communications** : HTTPS vers la gateway, mTLS entre les services (ou un service mesh), TLS et tokens d'accès sur Axon Server, secrets hors du code (variables d'environnement, Vault), limitation du débit sur la gateway.
-- L'Event Store sert de journal d'audit complet de toutes les opérations.
+Implémentée en partie dans le projet : **Keycloak** (OAuth2 / OpenID Connect) et une gateway **resource server JWT** (profil `secure`, service `gateway-secure` sur le port 9998).
+
+- **Authentification** : realm `ebank` importé depuis `keycloak/realm-ebank.json`, client public `ebank-web` (Authorization Code + PKCE), JWT de 5 minutes. Utilisateurs de test : `mustapha` (CLIENT) et `agent1` (AGENT).
+- **Contrôle des accès** : la gateway vérifie la signature du JWT (JWKS Keycloak) ; `/api/**` exige le rôle CLIENT ou AGENT, et seul un AGENT peut exécuter ou rejeter un virement.
+- **Communications** (proposition) : HTTPS vers la gateway, mTLS entre les services, TLS et tokens d'accès sur Axon Server, secrets hors du code (Vault), limitation du débit. L'Event Store sert de journal d'audit.
+
+![keycloak](docs/screens/keycloak-users.png)
+
+![securite](docs/screens/securite.png)
 
 ## 10. Lancer le projet
 
