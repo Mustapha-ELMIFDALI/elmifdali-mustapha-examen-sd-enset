@@ -1,0 +1,28 @@
+server:
+  port: 9999
+spring:
+  cloud:
+    gateway:
+      server:
+        webflux:
+          globalcors:
+            cors-configurations:
+              '[/**]':
+                allowed-origins: ${CORS_ORIGINS:http://localhost:4200}
+                allowed-methods: GET,POST,PUT,DELETE,OPTIONS
+                allowed-headers: '*'
+          default-filters:
+            - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials, RETAIN_UNIQUE
+          routes:
+            - id: beneficiary-service
+              uri: lb://BENEFICIARY-SERVICE
+              predicates:
+                - Path=/api/beneficiaries/**
+            - id: transfer-service
+              uri: lb://TRANSFER-SERVICE
+              predicates:
+                - Path=/api/transfers/**
+            - id: chat-bot-service
+              uri: lb://CHAT-BOT-SERVICE
+              predicates:
+                - Path=/api/chat/**
