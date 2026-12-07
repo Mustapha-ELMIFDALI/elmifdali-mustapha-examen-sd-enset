@@ -25,7 +25,7 @@
 6. [Services techniques](#6-services-techniques)
 7. [Interface web](#7-interface-web)
 8. [DevOps](#8-devops)
-9. [Sécurité proposée](#9-sécurité-proposée)
+9. [Sécurité](#9-sécurité)
 10. [Lancer le projet](#10-lancer-le-projet)
 
 ---
@@ -158,17 +158,61 @@ Angular 21 avec Bootstrap 5. Trois pages : bénéficiaires, virements, assistant
 
 ![docker](docs/screens/docker.png)
 
-## 9. Sécurité proposée
+## 9. Sécurité
 
-Implémentée en partie dans le projet : **Keycloak** (OAuth2 / OpenID Connect) et une gateway **resource server JWT** (profil `secure`, service `gateway-secure` sur le port 9998).
+La solution repose sur **OAuth2 / OpenID Connect** avec **Keycloak** comme serveur d'identité, et sur une gateway qui joue le rôle de **resource server JWT**.
+Elle est implémentée dans le projet avec le profil Spring `secure` (service `gateway-secure`, port 9998) ; la gateway normale (port 9999) reste ouverte pour le développement.
 
-- **Authentification** : realm `ebank` importé depuis `keycloak/realm-ebank.json`, client public `ebank-web` (Authorization Code + PKCE), JWT de 5 minutes. Utilisateurs de test : `mustapha` (CLIENT) et `agent1` (AGENT).
-- **Contrôle des accès** : la gateway vérifie la signature du JWT (JWKS Keycloak) ; `/api/**` exige le rôle CLIENT ou AGENT, et seul un AGENT peut exécuter ou rejeter un virement.
-- **Communications** (proposition) : HTTPS vers la gateway, mTLS entre les services, TLS et tokens d'accès sur Axon Server, secrets hors du code (Vault), limitation du débit. L'Event Store sert de journal d'audit.
+### Authentification
+
+- Keycloak (service `keycloak` du `docker-compose.yml`, port 8080) importe le realm `ebank` depuis `keycloak/realm-ebank.json`.
+- Client public `ebank-web` : flux *Authorization Code + PKCE* (S256) pour le web et le mobile, *direct access grant* activé pour les tests.
+- Rôles du realm : `CLIENT` et `AGENT`. Utilisateurs de test : `mustapha` (CLIENT) et `agent1` (AGENT), mot de passe identique au nom.
+- Access token JWT de 5 minutes, signé par Keycloak.
 
 ![keycloak](docs/screens/keycloak-users.png)
 
-![securite](docs/screens/securite.png)
+### Contrôle des accès
+
+La gateway vérifie la signature du JWT avec les clés publiques de Keycloak (JWKS) et transforme les rôles `realm_access.roles` en autorités Spring Security (`gateway-service/.../security/SecurityConfig.java`) :
+
+```java
+.authorizeExchange(ex -> ex
+        .pathMatchers(HttpMethod.OPTIONS).permitAll()
+        // seul un agent de la banque peut executer ou rejeter un virement
+        .pathMatchers(HttpMethod.PUT, "/api/transfers/*/execute", "/api/transfers/*/reject").hasRole("AGENT")
+        .pathMatchers("/api/**").hasAnyRole("CLIENT", "AGENT")
+        .anyExchange().authenticated())
+.oauth2ResourceServer(o -> o.jwt(jwt -> jwt.jwtAuthenticationConverter(keycloakRoles())))
+```
+
+| Test sur la gateway sécurisée (:9998) | Résultat |
+|---|---|
+| `GET /api/beneficiaries` sans token | **401** |
+| `GET /api/beneficiaries` avec un faux token | **401** |
+| `GET /api/beneficiaries` avec le token de `mustapha` (CLIENT) | **200** |
+| `PUT /api/transfers/{id}/execute` par `mustapha` (CLIENT) | **403** |
+| `PUT /api/transfers/{id}/execute` par `agent1` (AGENT) | **200** |
+
+![tests securite](docs/screens/securite.png)
+
+Pour tester :
+
+```
+docker compose up -d keycloak gateway-secure
+curl -X POST http://localhost:8080/realms/ebank/protocol/openid-connect/token \
+     -d grant_type=password -d client_id=ebank-web -d username=mustapha -d password=mustapha
+curl -H "Authorization: Bearer <access_token>" http://localhost:9998/api/beneficiaries
+```
+
+### Protection des communications (proposition)
+
+- **HTTPS / TLS** entre les clients et la gateway ; seuls la gateway, Keycloak et le frontend sont exposés, les autres services restent dans un réseau privé.
+- **mTLS** entre les micro-services (certificats par service, ou service mesh Istio / Linkerd sur Kubernetes).
+- **Axon Server** : TLS sur gRPC et contrôle d'accès par token d'application, mode développement désactivé.
+- Chaque service vérifie aussi le JWT relayé par la gateway (*defense in depth*) ; le chatbot appelle les outils MCP avec le token de l'utilisateur.
+- Secrets hors du code (variables d'environnement, Kubernetes Secrets, Vault), limitation du débit sur la gateway.
+- L'Event Store sert de journal d'audit complet et non modifiable de toutes les opérations.
 
 ## 10. Lancer le projet
 
