@@ -11,3 +11,4 @@ rapport/
 .env
 data/
 .DS_Store
+.run/
