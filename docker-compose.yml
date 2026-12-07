@@ -1,0 +1,85 @@
+name: examen-sd-enset
+
+services:
+  axonserver:
+    image: axoniq/axonserver:latest-jdk-17
+    environment:
+      - AXONIQ_AXONSERVER_STANDALONE=true
+      - AXONIQ_AXONSERVER_DEVMODE_ENABLED=true
+    ports:
+      - "8024:8024"
+      - "8124:8124"
+    volumes:
+      - axon-data:/axonserver/data
+      - axon-events:/axonserver/events
+
+  discovery-service:
+    build: ./discovery-service
+    ports:
+      - "8761:8761"
+
+  config-service:
+    build: ./config-service
+    environment:
+      - EUREKA_URL=http://discovery-service:8761/eureka/
+    ports:
+      - "8888:8888"
+    depends_on:
+      - discovery-service
+
+  beneficiary-service:
+    build: ./beneficiary-service
+    environment: &common
+      SPRING_CONFIG_IMPORT: configserver:http://config-service:8888
+      EUREKA_URL: http://discovery-service:8761/eureka/
+      AXON_SERVER: axonserver:8124
+    restart: on-failure
+    ports:
+      - "8081:8081"
+    depends_on:
+      - config-service
+      - axonserver
+
+  transfer-service:
+    build: ./transfer-service
+    environment: *common
+    restart: on-failure
+    ports:
+      - "8082:8082"
+    depends_on:
+      - config-service
+      - axonserver
+
+  chat-bot-service:
+    build: ./chat-bot-service
+    environment:
+      <<: *common
+      GEMINI_API_KEY: ${GEMINI_API_KEY}
+      BENEFICIARY_MCP_URL: http://beneficiary-service:8081
+      TRANSFER_MCP_URL: http://transfer-service:8082
+    restart: on-failure
+    ports:
+      - "8083:8083"
+    depends_on:
+      - beneficiary-service
+      - transfer-service
+
+  gateway-service:
+    build: ./gateway-service
+    environment: *common
+    restart: on-failure
+    ports:
+      - "9999:9999"
+    depends_on:
+      - config-service
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "4200:80"
+    depends_on:
+      - gateway-service
+
+volumes:
+  axon-data:
+  axon-events:
