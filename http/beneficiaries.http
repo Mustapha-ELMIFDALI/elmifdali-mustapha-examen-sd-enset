@@ -1,0 +1,26 @@
+### Creer un beneficiaire (personne physique)
+POST http://localhost:9999/api/beneficiaries
+Content-Type: application/json
+
+{ "nom": "Alami", "prenom": "Sara", "rib": "007780000123456789012396", "type": "PHYSIQUE" }
+
+### Creer un beneficiaire (personne morale)
+POST http://localhost:9999/api/beneficiaries
+Content-Type: application/json
+
+{ "nom": "Atlas Services SARL", "rib": "230780000987654321098751", "type": "MORALE" }
+
+### RIB invalide -> 400
+POST http://localhost:9999/api/beneficiaries
+Content-Type: application/json
+
+{ "nom": "Bennani", "prenom": "Omar", "rib": "007780000123456789012399", "type": "PHYSIQUE" }
+
+### Liste
+GET http://localhost:9999/api/beneficiaries
+
+### Recherche
+GET http://localhost:9999/api/beneficiaries?keyword=ala
+
+### Historique des evenements
+GET http://localhost:9999/api/beneficiaries/{{id}}/events

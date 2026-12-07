@@ -1,0 +1,44 @@
+### Virement normal
+POST http://localhost:9999/api/transfers
+Content-Type: application/json
+
+{ "beneficiaryId": "{{beneficiaryId}}", "sourceRib": "007780000123456789012396", "amount": 1500, "description": "Loyer", "type": "NORMAL" }
+
+### Virement instantane (execute directement)
+POST http://localhost:9999/api/transfers
+Content-Type: application/json
+
+{ "beneficiaryId": "{{beneficiaryId}}", "sourceRib": "007780000123456789012396", "amount": 2500, "description": "Facture", "type": "INSTANTANE" }
+
+### Montant <= 100 DH -> 400
+POST http://localhost:9999/api/transfers
+Content-Type: application/json
+
+{ "beneficiaryId": "{{beneficiaryId}}", "sourceRib": "007780000123456789012396", "amount": 100, "description": "test", "type": "NORMAL" }
+
+### Solde insuffisant (RIB finissant par 00) -> 400
+POST http://localhost:9999/api/transfers
+Content-Type: application/json
+
+{ "beneficiaryId": "{{beneficiaryId}}", "sourceRib": "007780000123456789012300", "amount": 900, "description": "test", "type": "NORMAL" }
+
+### Executer / rejeter / annuler
+PUT http://localhost:9999/api/transfers/{{id}}/execute
+
+###
+PUT http://localhost:9999/api/transfers/{{id}}/reject
+Content-Type: application/json
+
+{ "reason": "Plafond depasse" }
+
+###
+PUT http://localhost:9999/api/transfers/{{id}}/cancel
+
+### Liste / filtre par etat
+GET http://localhost:9999/api/transfers?status=PENDING
+
+### Chatbot
+POST http://localhost:9999/api/chat
+Content-Type: application/json
+
+{ "message": "Quels virements sont en attente ?", "conversationId": "test" }
