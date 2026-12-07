@@ -19,6 +19,9 @@ public final class TransferQueries {
     public record GetTransfersByStatusQuery(TransferStatus status) {
     }
 
+    public record TransferList(java.util.List<TransferDTO> items) {
+    }
+
     public record TransferDTO(String id, String beneficiaryId, String sourceRib, BigDecimal amount,
                               String description, Instant date, TransferType type, TransferStatus status,
                               String reason, Instant lastUpdate) {
